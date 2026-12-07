@@ -9,7 +9,7 @@
   },
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "lint:syntax": "node --check src/engine/scanner.js src/engine/policy.js src/engine/auditChain.js src/engine/runtime.js src/rovo/actions.js src/resolvers/index.js demo/local_preview_server.mjs",
+    "lint:syntax": "node --check src/engine/scanner.js src/engine/policy.js src/engine/auditChain.js src/engine/runtime.js src/engine/storage.js src/rovo/actions.js src/resolvers/index.js demo/local_preview_server.mjs",
     "demo": "node demo/local_preview_server.mjs"
   },
   "dependencies": {

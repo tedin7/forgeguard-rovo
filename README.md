@@ -38,13 +38,13 @@ ForgeGuard Rovo solves all four **100% inside Atlassian Forge** with **zero exte
 |                        ATLASSIAN CLOUD TENANT                           |
 |                                                                         |
 |  +-----------------------+          +--------------------------------+  |
-|  |   Jira / Confluence   |          |       Rovo AI Agent            |  |
-|  |   User / Issue Event  +--------->+   "ForgeGuard Compliance       |  |
-|  +-----------------------+          |    Guardian"                   |  |
-|                                     +---------------+----------------+  |
-|                                                     |                   |
-|                                      4 Governed Rovo Actions            |
-|                                                     v                   |
+|  |   Jira / JSM Events   |          |       Rovo AI Agent            |  |
+|  |   Issue Created/Edit  +--------->+   "ForgeGuard Rovo Security    |  |
+|  +-----------+-----------+          |    Copilot"                    |  |
+|              |                      +---------------+----------------+  |
+|   avi:jira:created/updated:issue                    |                   |
+|              |                       4 Governed Rovo Actions            |
+|              v                                      v                   |
 |  +-------------------------------------------------------------------+  |
 |  |              ATLASSIAN FORGE RUNTIME (Zero External Egress)       |  |
 |  |                                                                   |  |
@@ -52,12 +52,12 @@ ForgeGuard Rovo solves all four **100% inside Atlassian Forge** with **zero exte
 |  |  |  Kill-Switch Gate      |---->|  16-Rule Security Engine     |  |  |
 |  |  |  (Global & Per-Project)|     |  - Prompt Injection Guard    |  |  |
 |  |  +------------------------+     |  - Secret & PII DLP Redactor |  |  |
-|  |                                 |  - Destructive Action Blocker|  |  |
+|  |                                 |  - Destructive, SSRF & Code  |  |  |
 |  |                                 +--------------+---------------+  |  |
 |  |                                                |                  |  |
 |  |  +------------------------+     +--------------v---------------+  |  |
 |  |  |  UI Kit 2 Admin Console|<----+  Immutable SHA-256 Chain     |  |  |
-|  |  |  (@forge/react)        |     |  (Forge Storage + CSV Export)|  |  |
+|  |  |  (@forge/react)        |     |  (@forge/api storage + CSV)  |  |  |
 |  |  +------------------------+     +------------------------------+  |  |
 |  +-------------------------------------------------------------------+  |
 |                                                                         |
@@ -66,55 +66,61 @@ ForgeGuard Rovo solves all four **100% inside Atlassian Forge** with **zero exte
 ```
 
 ### "Runs on Atlassian" Security Guarantees
-- **Zero External Egress**: `manifest.yml` declares zero external fetch permissions. All inspection, redaction, policy evaluation, and SHA-256 hash chaining execute inside Atlassian's isolated Forge Node.js runtime.
-- **Data Residency Aligned**: Audit logs and policy state remain strictly within Forge Storage inside your Atlassian cloud boundary.
-- **Fail-Closed Kill-Switch**: Admins can freeze Rovo actions globally or per Jira project in one click, immediately blocking all agent executions with an audited `FROZEN` decision.
+- **Zero External Egress**: `manifest.yml` declares zero external fetch permissions (`permissions.external.fetch` omitted) and only least-privilege scopes (`storage:app`, `read:jira-work`). All inspection, redaction, policy evaluation, and SHA-256 hash chaining execute inside Atlassian's isolated Forge Node.js 22 runtime.
+- **Data Residency Aligned**: Audit logs and policy state persist strictly inside `@forge/api` Forge Hosted Storage within your Atlassian cloud boundary.
+- **Fail-Closed Kill-Switch**: Admins can freeze Rovo actions globally or per Jira project in one click, immediately blocking mutating agent executions with an audited `BLOCK` decision (`killSwitchActive: true`).
 
 ---
 
-## Rovo Agent + 4 Governed Actions
+## Rovo Agent + 5 Native Forge Primitives
 
-ForgeGuard Rovo ships a dedicated Rovo Agent (`ForgeGuard Compliance Guardian`) backed by 4 Forge-hosted Rovo Actions:
+ForgeGuard Rovo combines **5 native Forge primitives** in a single zero-egress app:
+1. **`rovo:agent` (`ForgeGuard Rovo Security Copilot`) + 4 `action` modules**: `inspect-payload`, `check-action-policy`, `verify-audit-chain`, `toggle-kill-switch`.
+2. **Event-Driven `trigger` (`jira-issue-security-scan`)**: Automatically scans `avi:jira:created:issue` and `avi:jira:updated:issue` events (including nested Atlassian Document Format descriptions) and logs findings to the SHA-256 chain.
+3. **`scheduledTrigger` (`hourly-chain-audit`)**: Hourly automated integrity verification of the SHA-256 audit ledger.
+4. **`jira:globalPage` (`forgeguard-admin-console`)**: Native Forge UI Kit 2 (`@forge/react` + `@forge/bridge`) Admin Console.
+5. **Forge Hosted Storage (`storage:app`)**: Encrypted persistence of policy state, kill-switch status, and the SHA-256 audit chain via `@forge/api` `storage` (with automatic in-memory fallback for local preview and unit tests).
 
 | Action Key | Purpose | Security & Governance Behavior |
 | :--- | :--- | :--- |
-| `inspect-payload` | Pre-flight security scan for Jira/Confluence text | Evaluates all 16 rules, computes risk score (0-100), returns `ALLOW`, `REDACT_AND_ALLOW`, `REQUIRE_APPROVAL`, or `BLOCK` with sanitized text. |
+| `inspect-payload` | Pre-flight security scan for Jira/JSM text | Evaluates all 16 rules, computes risk score (0-100), and returns findings with `[REDACTED_*]` sanitized text. |
 | `check-action-policy` | Policy gate + immutable audit logging for agent calls | Checks Global/Project Kill-Switch, runs 16-rule engine, appends SHA-256 chained entry to audit ledger. |
-| `verify-audit-chain` | Compliance evidence verification & export | Verifies full SHA-256 hash chain integrity (`VERIFIED` vs `TAMPERED`) and outputs SOC2 / EU AI Act audit status. |
+| `verify-audit-chain` | Compliance evidence verification | Verifies full SHA-256 hash chain integrity (`valid: true/false`) and returns checked entry count. |
 | `toggle-kill-switch` | Emergency freeze/resume control | Enables or disables Global or Project-scoped Kill-Switch with actor attribution and reason logging. |
 
 ---
 
 ## 16-Rule Enterprise Security Engine
 
-Every payload passing through ForgeGuard Rovo is inspected deterministically against 16 built-in rules across 4 security categories:
+Every payload passing through ForgeGuard Rovo is inspected deterministically against 16 built-in rules (`src/engine/scanner.js`) across 5 security categories:
 
-1. **Prompt Injection & Jailbreak Detection (4 rules)**:
-   - System prompt override attempts (`ignore previous instructions`, `reveal system prompt`)
-   - Role hijacking and delimiter injection (`<|im_start|>`, `### SYSTEM:`)
-   - Encoded instruction smuggling (base64/hex directive payloads)
-   - Indirect Jira/Confluence comment injection patterns
-2. **Secret & Credential DLP Redaction (5 rules)**:
-   - Cloud provider keys (AWS Access Key IDs, GCP service tokens)
-   - Developer & VCS tokens (GitHub PATs, Atlassian API tokens, Slack tokens)
-   - Private cryptographic keys (`BEGIN RSA/EC/OPENSSH PRIVATE KEY`)
-   - Bearer / JWT authorization headers
-   - Generic high-entropy secret assignments (`api_key=`, `password=`, `secret=`)
-3. **Regulated PII Redaction (4 rules)**:
-   - Payment card numbers (Visa/Mastercard/Amex Luhn-like patterns)
-   - US Social Security Numbers (SSN)
-   - European IBAN bank account numbers
-   - Personal email and phone patterns in sensitive contexts
-4. **Destructive & Unauthorized Action Guardrails (3 rules)**:
-   - Bulk issue deletion / project purge commands
-   - Unapproved permission escalation / admin role grants
-   - External webhook / data exfiltration URLs
+1. **Prompt Injection & Jailbreak Detection (4 rules, `FG-INJ-001..004`)**:
+   - Instruction override attempts (`ignore previous instructions`)
+   - System prompt exfiltration (`reveal system prompt`)
+   - Jailbreak and guardrail bypass attempts
+   - Hidden delimiter and role tag injection (`<|im_start|>`, `### SYSTEM:`)
+2. **Secret & Credential DLP Redaction (4 rules, `FG-SEC-001..004`)**:
+   - Atlassian / Jira API tokens (`[REDACTED_ATLASSIAN_TOKEN]`)
+   - AWS Access Key IDs (`[REDACTED_AWS_KEY]`)
+   - OpenAI / Anthropic API keys (`[REDACTED_LLM_KEY]`)
+   - GitHub Personal Access Tokens (`[REDACTED_GITHUB_PAT]`)
+3. **Regulated PII Redaction (4 rules, `FG-PII-001..004`)**:
+   - Email addresses (`[REDACTED_EMAIL]`)
+   - European IBAN bank account numbers (`[REDACTED_IBAN]`)
+   - Payment card numbers (`[REDACTED_CARD]`)
+   - US Social Security Numbers (`[REDACTED_SSN]`)
+4. **Destructive Action Guardrails (2 rules, `FG-DES-001..002`)**:
+   - Destructive Jira / JSM bulk delete commands
+   - Admin permission escalation / audit log disable attempts
+5. **Network & Code Injection Guardrails (2 rules, `FG-NET-001`, `FG-COD-001`)**:
+   - SSRF / internal metadata endpoints (`169.254.169.254`, `metadata.google.internal`, `127.0.0.1`)
+   - SQL / shell injection patterns
 
 Decisions are deterministic:
 - **`ALLOW`**: Risk score below threshold, no policy violations.
-- **`REDACT_AND_ALLOW`**: PII or secrets detected and masked inline (`[REDACTED:TYPE]`), safe to proceed with sanitized payload.
-- **`REQUIRE_APPROVAL`**: Elevated risk or sensitive action requiring human review before execution.
-- **`BLOCK`**: Prompt injection, destructive command, critical policy violation, or active Kill-Switch; execution halted immediately.
+- **`REDACT_AND_ALLOW`**: PII or secrets detected and masked inline (`[REDACTED_*]`), safe to proceed with sanitized payload.
+- **`REQUIRE_APPROVAL`**: Elevated risk (`>= approvalThreshold`) or sensitive `highRiskActions` requiring human review before execution.
+- **`BLOCK`**: Prompt injection, destructive command, critical policy violation, or active Kill-Switch (`killSwitchActive: true`); execution halted immediately.
 
 ---
 
@@ -145,18 +151,29 @@ Then open `http://127.0.0.1:4180` (or set `PORT=4180`) to test:
 - Interactive Rovo Action Simulator with injection, secret, PII, and clean presets
 - Real-time SHA-256 Audit Chain verification and SOC2 / EU AI Act CSV export
 
-### 2. Deploy to Atlassian Forge Cloud (3 Commands)
+### 2. Deploy to Atlassian Forge Cloud (Production)
 
-Prerequisites: Node.js 20+ / 22+, Atlassian Forge CLI (`npm install -g @forge/cli`), logged in via `forge login`.
+Prerequisites: Node.js 22+, Atlassian Forge CLI (`npm install -g @forge/cli`), logged in via `forge login`.
 
 ```bash
 npm install
 forge register
-forge deploy
-forge install
+forge deploy -e production
+forge install -e production
 ```
 
-Once installed on your Jira Cloud site, open **ForgeGuard Rovo** under Jira Apps / Global Page to access the UI Kit 2 Admin Console, or mention `@ForgeGuard Compliance Guardian` in Rovo Chat.
+Once installed on your Jira Cloud site, open **ForgeGuard AI Firewall** under Jira Apps / Global Page to access the UI Kit 2 Admin Console, or mention `@ForgeGuard Rovo Security Copilot` in Rovo Chat.
+
+---
+
+## Codegeist 2026 Judging Criteria Alignment
+
+| Criterion (25% each) | How ForgeGuard Rovo Delivers |
+| :--- | :--- |
+| **Quality of the Idea** | Solves the #1 blocker to enterprise Rovo adoption in regulated industries: prompt injection, secret/PII leakage, unchecked destructive actions, and EU AI Act Art. 12 & 14 compliance. |
+| **Implementation & Forge Mastery** | Combines 5 native Forge primitives (`rovo:agent` + 4 `action`s, Jira `trigger`, `scheduledTrigger`, `jira:globalPage`, `@forge/api` `storage`), least-privilege scopes (`storage:app`, `read:jira-work`), zero external egress, and 48 passing unit/integration tests. |
+| **User Experience & Design** | Native Forge UI Kit 2 (`@forge/react` `DynamicTable`, `SectionMessage`, `Badge`, `Lozenge`, `Select`, `CodeBlock`) inheriting Atlassian Design System tokens and dark mode, with one-click presets and Kill-Switch controls. |
+| **Potential Impact & Viability** | Measurable audit time saved per sprint/incident, instant SOC2 / EU AI Act CSV export, and "Runs on Atlassian" zero-egress posture ready for Atlassian Marketplace distribution. |
 
 ---
 

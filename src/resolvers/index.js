@@ -1,4 +1,4 @@
-import { getSharedRuntime } from "../rovo/actions.js";
+import { getPersistentRuntime } from "../rovo/actions.js";
 
 /**
  * ForgeGuard Rovo - Forge UI Kit 2 Resolver Handlers
@@ -7,44 +7,50 @@ import { getSharedRuntime } from "../rovo/actions.js";
  */
 
 export async function getDashboardState({ payload } = {}) {
-  const runtime = getSharedRuntime();
+  const { runtime } = await getPersistentRuntime();
   const limit = payload?.limit ?? 50;
   return runtime.getDashboardState(limit);
 }
 
 export async function simulateAction({ payload } = {}) {
-  const runtime = getSharedRuntime();
-  return runtime.evaluateAndLog({
+  const { runtime, persist } = await getPersistentRuntime();
+  const result = runtime.evaluateAndLog({
     projectKey: payload?.projectKey || "GLOBAL",
     actionName: payload?.actionName || "update_issue",
     payload: payload?.payload ?? "",
     actor: payload?.actor || "rovo-simulator",
     issueKey: payload?.issueKey || null
   });
+  await persist();
+  return result;
 }
 
 export async function toggleKillSwitch({ payload } = {}) {
-  const runtime = getSharedRuntime();
-  return runtime.toggleKillSwitch({
+  const { runtime, persist } = await getPersistentRuntime();
+  const result = runtime.toggleKillSwitch({
     enabled: Boolean(payload?.enabled),
     scope: payload?.scope || "GLOBAL",
     reason: payload?.reason || "",
     actor: payload?.actor || "jira-admin"
   });
+  await persist();
+  return result;
 }
 
 export async function updatePolicy({ payload } = {}) {
-  const runtime = getSharedRuntime();
-  return runtime.updatePolicy(payload?.patch || payload || {}, payload?.actor || "jira-admin");
+  const { runtime, persist } = await getPersistentRuntime();
+  const result = runtime.updatePolicy(payload?.patch || payload || {}, payload?.actor || "jira-admin");
+  await persist();
+  return result;
 }
 
 export async function verifyChain() {
-  const runtime = getSharedRuntime();
+  const { runtime } = await getPersistentRuntime();
   return runtime.verifyChain();
 }
 
 export async function exportComplianceCsv() {
-  const runtime = getSharedRuntime();
+  const { runtime } = await getPersistentRuntime();
   return {
     filename: `forgeguard-audit-${new Date().toISOString().slice(0, 10)}.csv`,
     mimeType: "text/csv",

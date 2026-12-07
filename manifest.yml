@@ -125,6 +125,13 @@ modules:
       function: hourlyChainAuditFn
       interval: hour
 
+  trigger:
+    - key: jira-issue-security-scan
+      function: issueSecurityScanFn
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
+
   function:
     - key: inspectPayloadFn
       handler: rovo/actions.inspectPayloadAction
@@ -134,6 +141,8 @@ modules:
       handler: rovo/actions.verifyAuditChainAction
     - key: toggleKillSwitchFn
       handler: rovo/actions.toggleKillSwitchAction
+    - key: issueSecurityScanFn
+      handler: rovo/actions.issueSecurityScanTrigger
     - key: hourlyChainAuditFn
       handler: rovo/actions.hourlyChainAuditTrigger
     - key: uiResolverFn
@@ -147,7 +156,6 @@ permissions:
   scopes:
     - storage:app
     - read:jira-work
-    - read:jira-user
 
 app:
   runtime:
