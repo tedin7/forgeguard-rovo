@@ -18,6 +18,19 @@ ForgeGuard Rovo solves all four **100% inside Atlassian Forge** with **zero exte
 
 ---
 
+## Live Control Plane Screenshots
+
+### Control Plane Overview & Verified SHA-256 Audit Chain
+![ForgeGuard Rovo Control Plane Overview](docs/forgeguard_dashboard_overview.png)
+
+### Interactive Simulator: Prompt Injection Blocked + Secret Redacted
+![ForgeGuard Rovo Simulator Blocked and Redacted](docs/forgeguard_simulator_blocked.png)
+
+### Global Kill-Switch Active (EU AI Act Art. 14 Human Oversight)
+![ForgeGuard Rovo Global Kill-Switch Active](docs/forgeguard_killswitch_active.png)
+
+---
+
 ## Architecture ("Runs on Atlassian" Zero-Egress Model)
 
 ```

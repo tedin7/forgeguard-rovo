@@ -1,6 +1,7 @@
 # Codegeist 2026 Devpost Submission Pack - ForgeGuard Rovo
 
 Target Hackathon: `https://codegeist2026.devpost.com/`
+Public GitHub Repository: `https://github.com/tedin7/forgeguard-rovo`
 
 ---
 
