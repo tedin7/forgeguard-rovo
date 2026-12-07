@@ -1,0 +1,20 @@
+{
+  "name": "forgeguard-rovo",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "AI Agent Action Firewall, Prompt-Injection Shield & Immutable Compliance Audit Trail for Atlassian Rovo, Jira & JSM.",
+  "main": "src/resolvers/index.js",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "lint:syntax": "node --check src/engine/scanner.js src/engine/policy.js src/engine/auditChain.js src/engine/runtime.js src/rovo/actions.js src/resolvers/index.js demo/local_preview_server.mjs",
+    "demo": "node demo/local_preview_server.mjs"
+  },
+  "dependencies": {
+    "@forge/api": "^4.1.0",
+    "@forge/react": "^10.8.0",
+    "@forge/resolver": "^1.6.1"
+  }
+}
