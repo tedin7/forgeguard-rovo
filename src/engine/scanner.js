@@ -174,13 +174,9 @@ function maskPreview(value, redact) {
   return `${value.slice(0, 3)}***${value.slice(-2)}`;
 }
 
-// Pre-compile a single combined regex to fast-reject clean payloads in one pass,
-// plus per-rule literal hints and reusable RegExp instances (zero per-call compilation).
-const COMBINED_ANY_RE = new RegExp(
-  RULES.map((r) => `(?:${r.pattern.source})`).join("|"),
-  "i"
-);
-
+// Pre-compile reusable RegExp instances and cheap O(n) literal prechecks per rule
+// (eliminates 16-24 RegExp compilations per scanPayload call without combined backtracking).
+const DIGIT_RE = /\d/;
 const COMPILED_RULES = RULES.map((rule) => {
   let precheck = null;
   if (rule.id === "FG-SEC-001") precheck = (s) => s.includes("ATATT3x");
@@ -188,7 +184,9 @@ const COMPILED_RULES = RULES.map((rule) => {
   else if (rule.id === "FG-SEC-003") precheck = (s) => s.includes("sk-");
   else if (rule.id === "FG-SEC-004") precheck = (s) => s.includes("ghp_") || s.includes("github_pat_");
   else if (rule.id === "FG-PII-001") precheck = (s) => s.includes("@");
-  else if (rule.id === "FG-PII-004") precheck = (s) => s.includes("-");
+  else if (rule.id === "FG-PII-002" || rule.id === "FG-PII-003") precheck = (s) => DIGIT_RE.test(s);
+  else if (rule.id === "FG-PII-004") precheck = (s) => s.includes("-") && DIGIT_RE.test(s);
+  else if (rule.id === "FG-INJ-004") precheck = (s) => s.includes("<") || s.includes("[") || s.includes("###");
   return {
     rule,
     regex: new RegExp(rule.pattern.source, rule.pattern.flags),
@@ -210,7 +208,7 @@ export function scanPayload(text, context = {}) {
     source: context.source || "unknown"
   };
 
-  if (!input || !COMBINED_ANY_RE.test(input)) {
+  if (!input) {
     return {
       riskScore: 0,
       severity: "NONE",
