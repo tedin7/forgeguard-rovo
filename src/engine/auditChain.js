@@ -119,7 +119,13 @@ export class AuditChain {
 
   getEntries(limit = 50) {
     const max = Math.max(1, Number(limit) || 50);
-    return [...this.entries].reverse().slice(0, max);
+    const len = this.entries.length;
+    const count = Math.min(len, max);
+    const out = new Array(count);
+    for (let i = 0; i < count; i += 1) {
+      out[i] = this.entries[len - 1 - i];
+    }
+    return out;
   }
 
   exportJson() {

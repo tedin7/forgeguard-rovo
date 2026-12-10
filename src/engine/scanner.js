@@ -174,6 +174,28 @@ function maskPreview(value, redact) {
   return `${value.slice(0, 3)}***${value.slice(-2)}`;
 }
 
+// Pre-compile a single combined regex to fast-reject clean payloads in one pass,
+// plus per-rule literal hints and reusable RegExp instances (zero per-call compilation).
+const COMBINED_ANY_RE = new RegExp(
+  RULES.map((r) => `(?:${r.pattern.source})`).join("|"),
+  "i"
+);
+
+const COMPILED_RULES = RULES.map((rule) => {
+  let precheck = null;
+  if (rule.id === "FG-SEC-001") precheck = (s) => s.includes("ATATT3x");
+  else if (rule.id === "FG-SEC-002") precheck = (s) => s.includes("AKIA") || s.includes("ASIA");
+  else if (rule.id === "FG-SEC-003") precheck = (s) => s.includes("sk-");
+  else if (rule.id === "FG-SEC-004") precheck = (s) => s.includes("ghp_") || s.includes("github_pat_");
+  else if (rule.id === "FG-PII-001") precheck = (s) => s.includes("@");
+  else if (rule.id === "FG-PII-004") precheck = (s) => s.includes("-");
+  return {
+    rule,
+    regex: new RegExp(rule.pattern.source, rule.pattern.flags),
+    precheck
+  };
+});
+
 /**
  * Deterministically scan a text payload against all 16 ForgeGuard rules.
  * @param {string} text
@@ -182,12 +204,33 @@ function maskPreview(value, redact) {
  */
 export function scanPayload(text, context = {}) {
   const input = typeof text === "string" ? text : String(text ?? "");
+  const ctx = {
+    issueKey: context.issueKey || null,
+    projectKey: context.projectKey || null,
+    source: context.source || "unknown"
+  };
+
+  if (!input || !COMBINED_ANY_RE.test(input)) {
+    return {
+      riskScore: 0,
+      severity: "NONE",
+      findings: [],
+      redactedText: input,
+      blocked: false,
+      context: ctx
+    };
+  }
+
   let redactedText = input;
   const findings = [];
   let rawScore = 0;
 
-  for (const rule of RULES) {
-    const regex = new RegExp(rule.pattern.source, rule.pattern.flags);
+  for (let i = 0; i < COMPILED_RULES.length; i += 1) {
+    const { rule, regex, precheck } = COMPILED_RULES[i];
+    if (precheck && !precheck(input)) {
+      continue;
+    }
+    regex.lastIndex = 0;
     const matches = input.match(regex);
     if (!matches || matches.length === 0) {
       continue;
@@ -205,8 +248,8 @@ export function scanPayload(text, context = {}) {
     });
 
     if (rule.redact && rule.mask) {
-      const replaceRegex = new RegExp(rule.pattern.source, rule.pattern.flags);
-      redactedText = redactedText.replace(replaceRegex, rule.mask);
+      regex.lastIndex = 0;
+      redactedText = redactedText.replace(regex, rule.mask);
     }
   }
 
@@ -223,10 +266,6 @@ export function scanPayload(text, context = {}) {
     findings,
     redactedText,
     blocked,
-    context: {
-      issueKey: context.issueKey || null,
-      projectKey: context.projectKey || null,
-      source: context.source || "unknown"
-    }
+    context: ctx
   };
 }
