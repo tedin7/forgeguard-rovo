@@ -1,20 +1,30 @@
 {
   "name": "forgeguard-rovo",
-  "version": "1.0.0",
+  "version": "2.0.0",
+  "private": true,
   "type": "module",
-  "description": "AI Agent Action Firewall, Prompt-Injection Shield & Immutable Compliance Audit Trail for Atlassian Rovo, Jira & JSM.",
-  "main": "src/resolvers/index.js",
-  "engines": {
-    "node": ">=22.0.0"
-  },
+  "description": "Zero-egress deterministic Jira compliance scanner and tamper-evident exporter",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "lint:syntax": "node --check src/engine/scanner.js src/engine/policy.js src/engine/auditChain.js src/engine/runtime.js src/engine/storage.js src/rovo/actions.js src/resolvers/index.js demo/local_preview_server.mjs",
-    "demo": "node demo/local_preview_server.mjs"
+    "audit": "../arvos-product-lab/bin/plab-forge-audit manifest.yml",
+    "lint": "forge lint",
+    "demo:serve": "node demo/local_preview_server.mjs",
+    "demo:cards": "node demo/render_trust_cards.mjs",
+    "demo:record": "node demo/record_screencast.mjs",
+    "demo:build": "bash demo/build_demo_video.sh",
+    "demo:verify": "bash demo/verify_demo_video.sh"
   },
   "dependencies": {
-    "@forge/api": "^4.1.0",
-    "@forge/react": "^10.8.0",
-    "@forge/resolver": "^1.6.1"
+    "@forge/api": "8.6.1",
+    "@forge/bridge": "7.5.1",
+    "@forge/react": "^11.0.0",
+    "@forge/resolver": "2.0.2",
+    "react": "^18.2.0"
+  },
+  "devDependencies": {
+    "playwright": "1.64.1"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
