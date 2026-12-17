@@ -2,7 +2,7 @@
 
 ## Data residency and external egress
 
-ForgeGuard runs on Atlassian Forge Compute with the `nodejs22.x` runtime. Audit entries remain in Forge app storage attached to the customer installation. Jira issue reads use Atlassian's own Jira REST API. The app declares no `remotes`, no `permissions.external`, no external analytics, no external inference endpoint, and no third-party subprocessors. Issue content and audit evidence are not sent to Adaption Labs or any other external service.
+ForgeGuard runs on Atlassian Forge Compute with the `nodejs22.x` runtime. Audit entries remain in Forge app storage attached to the customer installation. Jira issue reads use Atlassian's own Jira REST API. The app declares no `remotes`, no `permissions.external`, no external analytics, no external inference endpoint, and no third-party subprocessors. Issue content and audit evidence are not sent to Microfactory Studio or any other external service.
 
 ## Minimum scopes
 
@@ -21,7 +21,12 @@ Audit data is retained in Forge app storage until the customer uninstalls the ap
 
 ## Licensing and support
 
-Premium compliance export operations (`exportComplianceBundle` and Rovo `export-compliance-bundle`) fail closed unless `context.license.active` is true. An explicit bypass is limited to development and staging and cannot activate in production. Support requests can be filed through the Marketplace support channel. Target first response: two business days; target resolution for security defects: five business days after reproduction.
+Premium compliance export operations (`exportComplianceBundle` and Rovo `export-compliance-bundle`) fail closed unless `context.license.active` is true. An explicit bypass is limited to development and staging and cannot activate in production.
+
+- **Support:** https://microfactorystudio.uk/support (`support@microfactorymail.uk`)
+- **Privacy Policy:** https://microfactorystudio.uk/privacy
+- **Terms of Service:** https://microfactorystudio.uk/terms
+- **Response targets:** first response within two business days; resolution target for security defects within five business days after reproduction.
 
 ## Marketplace trust posture
 

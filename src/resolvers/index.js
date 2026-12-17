@@ -1,5 +1,6 @@
 import ForgeResolver from "@forge/resolver";
-import api, { storage } from "@forge/api";
+import api from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { scanText } from "../engine/rules.mjs";
 import { fetchJiraIssue, fetchRecentlyUpdatedIssues } from "../engine/jira_client.mjs";
 import { issueText, scanIssuesAndAppend } from "../engine/trigger_engine.mjs";
@@ -13,19 +14,19 @@ const resolver = new ForgeResolver();
 async function scanAndStore({ issueKey, summary, description }) {
   if (!issueKey) throw new TypeError("issueKey is required");
   const result = scanText(`${summary ?? ""}\n${description ?? ""}`);
-  const entry = await appendToAuditLog(storage, {
+  const entry = await appendToAuditLog(kvs, {
     issueKey,
     summary: String(summary ?? ""),
     occurredAt: new Date().toISOString(),
     ...result,
   });
-  return { ...result, entry, chain: verifyAuditChain(await readAuditLog(storage)) };
+  return { ...result, entry, chain: verifyAuditChain(await readAuditLog(kvs)) };
 }
 
 resolver.define("scanIssue", async ({ payload }) => scanAndStore(payload));
 
 resolver.define("getAuditState", async ({ context }) => {
-  const entries = await readAuditLog(storage);
+  const entries = await readAuditLog(kvs);
   return {
     entries,
     chain: verifyAuditChain(entries),
@@ -34,13 +35,13 @@ resolver.define("getAuditState", async ({ context }) => {
 });
 
 resolver.define("verifyAuditChain", async () => {
-  const entries = await readAuditLog(storage);
+  const entries = await readAuditLog(kvs);
   return verifyAuditChain(entries);
 });
 
 resolver.define("exportComplianceBundle", async ({ context }) => {
   assertLicensed(context, process.env);
-  const entries = await readAuditLog(storage);
+  const entries = await readAuditLog(kvs);
   const bundle = createComplianceBundle(entries, { exportedAt: new Date().toISOString() });
   return {
     csv: { fileName: "forgeguard-compliance.csv", mediaType: "text/csv", content: bundle.csv },
@@ -70,13 +71,13 @@ export async function runScanIssue({ payload }) {
 
 export async function runExportComplianceBundle({ context }) {
   assertLicensed(context, process.env);
-  const entries = await readAuditLog(storage);
+  const entries = await readAuditLog(kvs);
   const bundle = createComplianceBundle(entries, { exportedAt: new Date().toISOString() });
   return bundle.json;
 }
 
 export async function runScheduledScan() {
   const issues = await fetchRecentlyUpdatedIssues(api.asApp().requestJira);
-  const entries = await scanIssuesAndAppend(storage, issues, new Date().toISOString());
+  const entries = await scanIssuesAndAppend(kvs, issues, new Date().toISOString());
   return { scanned: entries.length, entries };
 }

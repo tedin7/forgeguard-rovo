@@ -1,5 +1,5 @@
 app:
-  id: ari:cloud:ecosystem::app/88e17c7d-6e63-4d72-8f2e-1ebd922bd1b6
+  id: ari:cloud:ecosystem::app/05244d3a-2072-4ec9-9741-5f69ee4907a6
   runtime:
     name: nodejs22.x
   licensing:
@@ -15,11 +15,13 @@ modules:
   rovo:agent:
     - key: forgeguard-compliance-agent
       name: ForgeGuard Compliance Agent
-      description: Scans Jira issues and exports verifiable compliance evidence without external egress.
+      description: Scans Jira issues and exports verifiable compliance evidence
+        without external egress.
       prompt: >-
-        You are a compliance assistant. Use the scan-jira-issue action to inspect an issue.
-        Report exact rule IDs and policy decisions. Never claim a chain is verified unless the
-        action reports verified=true. Use export-compliance-bundle for a licensed evidence export.
+        You are a compliance assistant. Use the scan-jira-issue action to
+        inspect an issue. Report exact rule IDs and policy decisions. Never
+        claim a chain is verified unless the action reports verified=true. Use
+        export-compliance-bundle for a licensed evidence export.
       conversationStarters:
         - Scan a Jira issue for compliance risks
         - Export a signed compliance evidence bundle
@@ -31,7 +33,8 @@ modules:
       name: Scan Jira issue
       function: scan-issue-action
       actionVerb: GET
-      description: Applies 16 deterministic compliance rules and records a SHA-256 audit entry.
+      description: Applies 16 deterministic compliance rules and records a SHA-256
+        audit entry.
       inputs:
         issueKey:
           type: string
@@ -40,7 +43,7 @@ modules:
           required: true
     - key: export-compliance-bundle
       name: Export compliance bundle
-      function: export-compliance-action
+      function: export-bundle-action
       actionVerb: GET
       description: Read-only export of CSV and SHA-256-signed JSON compliance evidence.
   function:
@@ -48,7 +51,7 @@ modules:
       handler: resolvers/index.handler
     - key: scan-issue-action
       handler: resolvers/index.runScanIssue
-    - key: export-compliance-action
+    - key: export-bundle-action
       handler: resolvers/index.runExportComplianceBundle
     - key: scheduled-scan
       handler: resolvers/index.runScheduledScan

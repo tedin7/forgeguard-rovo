@@ -2,7 +2,7 @@ import { createForgeGuardRuntime } from "./runtime.js";
 
 /**
  * ForgeGuard Rovo - Forge Hosted Storage Adapter & ADF Text Extractor
- * Uses @forge/api storage when running inside Atlassian Forge and falls back
+ * Uses @forge/kvs when running inside Atlassian Forge and falls back
  * gracefully to in-memory execution in local preview and Node.js tests.
  */
 
@@ -41,8 +41,8 @@ export async function getForgeStorage() {
     return cachedForgeStorage;
   }
   try {
-    const mod = await import("@forge/api");
-    cachedForgeStorage = mod?.storage || null;
+    const mod = await import("@forge/kvs");
+    cachedForgeStorage = mod?.kvs || mod?.default || null;
   } catch {
     cachedForgeStorage = null;
   }
